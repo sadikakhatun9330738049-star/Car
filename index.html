@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pro Car Racer - Smooth Motion</title>
+    <style>
+        :root {
+            --ui-font: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #111;
+            font-family: var(--ui-font);
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* Background Canvas with required filters */
+        #roadCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            filter: saturate(130%) brightness(110%) contrast(120%);
+        }
+
+        /* Container for moving objects */
+        #gameObjectContainer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .game-obj {
+            position: absolute;
+            will-change: transform;
+            /* 3D-lifted effect using drop-shadow */
+            filter: drop-shadow(0px 12px 6px rgba(0,0,0,0.5));
+        }
+
+        /* 3D Score Box */
+        #scoreBox {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            padding: 15px 30px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            border-radius: 15px;
+            font-size: 28px;
+            font-weight: bold;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.6), inset 0 2px 4px rgba(255,255,255,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            z-index: 1000;
+            letter-spacing: 1px;
+        }
+
+        /* UI Overlays */
+        #uiOverlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        #menuScreen, #gameOverScreen {
+            text-align: center;
+            color: white;
+            background: rgba(0,0,0,0.8);
+            padding: 60px;
+            border-radius: 40px;
+            backdrop-filter: blur(15px);
+            border: 2px solid rgba(255,255,255,0.1);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        h1 { font-size: 64px; margin: 0 0 30px 0; text-transform: uppercase; letter-spacing: 5px; }
+
+        /* Animated Start Button */
+        #startBtn {
+            padding: 25px 80px;
+            font-size: 32px;
+            background: linear-gradient(180deg, #ffdb4d 0%, #ffcc00 100%);
+            color: #000;
+            border: none;
+            border-radius: 60px;
+            cursor: pointer;
+            font-weight: 900;
+            text-transform: uppercase;
+            box-shadow: 0 10px 0 #b38f00;
+            transition: all 0.1s;
+            animation: pulse 1.5s infinite;
+        }
+
+        #startBtn:active {
+            transform: translateY(5px);
+            box-shadow: 0 5px 0 #b38f00;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        /* Control Buttons */
+        .ctrl-btn {
+            position: absolute;
+            bottom: 40px;
+            width: 110px;
+            height: 110px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 50%;
+            border: 4px solid rgba(255,255,255,0.5);
+            color: white;
+            font-size: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            z-index: 3000;
+            touch-action: manipulation;
+            backdrop-filter: blur(5px);
+            transition: background 0.2s;
+        }
+
+        .ctrl-btn:active { background: rgba(255, 255, 255, 0.4); }
+
+        #leftBtn { left: 40px; }
+        #rightBtn { right: 40px; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="gameContainer">
+    <canvas id="roadCanvas"></canvas>
+    <div id="gameObjectContainer"></div>
+
+    <div id="scoreBox" class="hidden">SCORE: 00</div>
+
+    <div id="uiOverlay">
+        <div id="menuScreen">
+            <h1>Car Racing</h1>
+            <button id="startBtn">Let's Start</button>
+        </div>
+
+        <div id="gameOverScreen" class="hidden">
+            <h1>GAME OVER</h1>
+            <p style="font-size: 24px; opacity: 0.8;">Restarting...</p>
+        </div>
+    </div>
+
+    <div class="ctrl-btn" id="leftBtn">◀</div>
+    <div class="ctrl-btn" id="rightBtn">▶</div>
+</div>
+
+<script>
+    const canvas = document.getElementById('roadCanvas');
+    const ctx = canvas.getContext('2d');
+    const objContainer = document.getElementById('gameObjectContainer');
+    const scoreElement = document.getElementById('scoreBox');
+    
+    // Game Configuration
+    let state = 'menu'; 
+    let score = 0;
+    let roadOffset = 0;
+    
+    // Scaling and Boundaries
+    const conceptualWidth = 360;
+    let scale = 1;
+    let leftBoundary, rightBoundary;
+
+    // Physics Constants for Smoothness
+    const ACCEL = 1.2;     // How fast car reaches top speed
+    const FRICTION = 0.88;  // How fast car slides to a stop
+    const MAX_SPEED = 12;   // Maximum horizontal speed
+
+    // Assets
+    const assets = {
+        road: new Image(),
+        player: new Image(),
+        coin: new Image(),
+        obs: [new Image(), new Image(), new Image(), new Image()],
+        sndEngine: new Audio('carsound.mp3'),
+        sndHit: new Audio('carhit.mp3'),
+        sndCollect: new Audio('collect.wav')
+    };
+
+    assets.road.src = 'road.jpg';
+    assets.player.src = 'player_car.png';
+    assets.coin.src = 'coin.gif';
+    assets.obs[0].src = 'obstacle1.png';
+    assets.obs[1].src = 'obstacle2.png';
+    assets.obs[2].src = 'obstacle3.png';
+    assets.obs[3].src = 'obstacle4.png';
+    assets.sndEngine.loop = true;
+
+    // Player State
+    let player = { 
+        x: 0, y: 0, w: 0, h: 0, 
+        vx: 0, // Horizontal Velocity
+        el: null 
+    };
+
+    let obstacles = [];
+    let coins = [];
+    let keys = { left: false, right: false };
+
+    function init() {
+        resize();
+        window.addEventListener('resize', resize);
+        
+        // Input Handling
+        const bindInput = (id, key) => {
+            const el = document.getElementById(id);
+            const start = (e) => { e.preventDefault(); keys[key] = true; };
+            const end = (e) => { e.preventDefault(); keys[key] = false; };
+            el.addEventListener('mousedown', start);
+            el.addEventListener('mouseup', end);
+            el.addEventListener('touchstart', start);
+            el.addEventListener('touchend', end);
+        };
+        bindInput('leftBtn', 'left');
+        bindInput('rightBtn', 'right');
+
+        document.getElementById('startBtn').addEventListener('click', () => switchState('playing'));
+        
+        requestAnimationFrame(gameLoop);
+    }
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        scale = canvas.width / conceptualWidth;
+        
+        // Wide Road boundaries
+        leftBoundary = 40 * scale; 
+        rightBoundary = 320 * scale; 
+
+        player.w = canvas.width * 0.25;
+        player.h = player.w * 1.8;
+        player.y = canvas.height - player.h - 60;
+        
+        if (state === 'menu') {
+            player.x = (canvas.width / 2) - (player.w / 2);
+            player.vx = 0;
+        }
+    }
+
+    function switchState(newState) {
+        state = newState;
+        document.getElementById('menuScreen').classList.toggle('hidden', state !== 'menu');
+        document.getElementById('gameOverScreen').classList.toggle('hidden', state !== 'gameOver');
+        scoreElement.classList.toggle('hidden', state === 'menu');
+
+        if (state === 'playing') {
+            score = 0;
+            scoreElement.innerText = `SCORE: 0`;
+            obstacles = [];
+            coins = [];
+            objContainer.innerHTML = '';
+            player.vx = 0;
+            
+            player.el = document.createElement('img');
+            player.el.src = assets.player.src;
+            player.el.className = 'game-obj';
+            player.el.style.width = player.w + 'px';
+            player.el.style.zIndex = '4';
+            objContainer.appendChild(player.el);
+
+            assets.sndEngine.play().catch(() => {});
+        } else {
+            assets.sndEngine.pause();
+        }
+
+        if (state === 'gameOver') {
+            assets.sndHit.play();
+            setTimeout(() => switchState('menu'), 2000);
+        }
+    }
+
+    function spawnObstacle() {
+        const type = Math.floor(Math.random() * 4);
+        const w = player.w * 0.75;
+        const h = w * 1.8;
+        const x = leftBoundary + Math.random() * (rightBoundary - leftBoundary - w);
+        
+        const el = document.createElement('img');
+        el.src = assets.obs[type].src;
+        el.className = 'game-obj';
+        el.style.width = w + 'px';
+        el.style.zIndex = '3';
+        objContainer.appendChild(el);
+        obstacles.push({ x, y: -h, w, h, el });
+    }
+
+    function spawnCoin() {
+        const size = 90;
+        const x = leftBoundary + Math.random() * (rightBoundary - leftBoundary - size);
+        const el = document.createElement('img');
+        el.src = assets.coin.src;
+        el.className = 'game-obj';
+        el.style.width = size + 'px';
+        el.style.height = size + 'px';
+        el.style.zIndex = '2';
+        objContainer.appendChild(el);
+        coins.push({ x, y: -size, w: size, h: size, el });
+    }
+
+    function update() {
+        const speed = 9 * (canvas.height / 850);
+        
+        // Road Animation
+        roadOffset += speed * 1.4;
+        if (roadOffset > canvas.height) roadOffset = 0;
+
+        if (state === 'playing' || state === 'menu') {
+            
+            // --- SMOOTH MOVEMENT LOGIC ---
+            if (state === 'playing') {
+                if (keys.left) player.vx -= ACCEL * scale;
+                if (keys.right) player.vx += ACCEL * scale;
+                
+                // Friction
+                player.vx *= FRICTION;
+                
+                // Speed Limit
+                if (player.vx > MAX_SPEED * scale) player.vx = MAX_SPEED * scale;
+                if (player.vx < -MAX_SPEED * scale) player.vx = -MAX_SPEED * scale;
+                
+                player.x += player.vx;
+
+                // Boundary Clamping with Bounce-stop
+                if (player.x < leftBoundary) {
+                    player.x = leftBoundary;
+                    player.vx = 0;
+                }
+                if (player.x > rightBoundary - player.w) {
+                    player.x = rightBoundary - player.w;
+                    player.vx = 0;
+                }
+
+                // Random Spawns
+                if (Math.random() < 0.03) spawnObstacle();
+                if (Math.random() < 0.02) spawnCoin();
+            }
+
+            // Update Obstacles
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let o = obstacles[i];
+                o.y += speed;
+                o.el.style.transform = `translate(${o.x}px, ${o.y}px)`;
+
+                if (state === 'playing' && player.x < o.x + o.w && player.x + player.w > o.x && 
+                    player.y < o.y + o.h && player.y + player.h > o.y) {
+                    switchState('gameOver');
+                }
+                if (o.y > canvas.height) { o.el.remove(); obstacles.splice(i, 1); }
+            }
+
+            // Update Coins
+            for (let i = coins.length - 1; i >= 0; i--) {
+                let c = coins[i];
+                c.y += speed;
+                c.el.style.transform = `translate(${c.x}px, ${c.y}px)`;
+
+                const px = player.x + (player.w / 2);
+                const py = player.y + (player.h / 2);
+                if (state === 'playing' && px > c.x && px < c.x + c.w && py > c.y && py < c.y + c.h) {
+                    score += 5;
+                    scoreElement.innerText = `SCORE: ${score}`;
+                    assets.sndCollect.currentTime = 0;
+                    assets.sndCollect.play();
+                    c.el.remove();
+                    coins.splice(i, 1);
+                    continue;
+                }
+                if (c.y > canvas.height) { c.el.remove(); coins.splice(i, 1); }
+            }
+        }
+        
+        // Position Player using CSS Transform
+        if (player.el) {
+            player.el.style.transform = `translate(${player.x}px, ${player.y}px)`;
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // Road JPG background
+        ctx.drawImage(assets.road, 0, roadOffset - canvas.height, canvas.width, canvas.height);
+        ctx.drawImage(assets.road, 0, roadOffset, canvas.width, canvas.height);
+
+        // Vertical Dull Gradient Overlay
+        const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(0,0,0,0.6)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+"I want you to act as an expert web game developer. Your task is to create a complete, single-file HTML car racing game with the following specifications. All HTML, CSS, and JavaScript code must be contained within a single `index.html` file.
+
+⭐⭐Crucial Instruction:⭐⭐
+⭐   ⭐⭐Do not use Base64 encoding.⭐⭐ All game assets (images and sounds) must be loaded from local files using relative paths (e.g., `src="road.jpg"`, `src="carhit.mp3"`). The code should assume that all necessary asset files are located in the same directory as the `index.html` file.
+
+⭐⭐1. Game Setup & Layout:⭐⭐
+⭐   ⭐⭐Technology:⭐⭐ Use the HTML Canvas API for the background and HTML `<img>` elements for all moving game objects (player car, obstacles, coins) to ensure smooth performance.
+⭐   ⭐⭐Layout:⭐⭐ The game must be full-screen and responsive, filling 100% of the viewport width and height (`100vw`, `100vh`).
+⭐   ⭐⭐Structure:⭐⭐ The `<body>` should contain a main `gameContainer` div. Inside it, place a `<canvas>` for the background and a separate `gameObjectContainer` div that will hold all the `<img>` elements for the moving objects.
+⭐   ⭐⭐Controls:⭐⭐ Two circular, semi-transparent control buttons with `◀` and `▶` icons must be fixed at the bottom-left and bottom-right corners of the screen.
+
+⭐⭐2. Game Flow & State Machine:⭐⭐
+The game must have three states: `menu`, `playing`, and `gameOver`.
+1.  ⭐⭐Main Menu (`menu` state):⭐⭐
+    ⭐   Upon opening the game, a main menu screen must be displayed.
+    ⭐   This screen should have a "Car Racing" title and a large, animated "Let's Start" button.
+    ⭐   The background of the menu must be a live, scrolling `road.jpg` image.
+2.  ⭐⭐Gameplay (`playing` state):⭐⭐
+    ⭐   When the "Let's Start" button is clicked, the menu screen must disappear, and the game immediately begins.
+3.  ⭐⭐Game Over (`gameOver` state):⭐⭐
+    ⭐   When the player's car collides with an obstacle, the game enters this state.
+    ⭐   A "GAME OVER" message with a "Restarting..." sub-text is displayed.
+    ⭐   After a 2-second delay, the game must automatically return to the Main Menu.
+
+⭐⭐3. Visuals & Graphics:⭐⭐
+⭐   ⭐⭐Road Background:⭐⭐ The `road.jpg` image must scroll vertically. Apply a `saturate(130%)`, `brightness(110%)`, and `contrast(120%)` filter to the canvas.
+⭐   ⭐⭐Vertical Dull Effect:⭐⭐ Apply a vertical linear gradient over the road, from transparent at the top to semi-transparent black (`rgba(0,0,0,0.6)`) at the bottom.
+⭐   ⭐⭐3D Score Box:⭐⭐ The score must be displayed in the top-left corner inside a 3D-looking, semi-transparent black box with rounded corners and a shadow.
+⭐   ⭐⭐3D Objects:⭐⭐ All `<img>` game objects (player, obstacles, coins) must have a CSS `filter: drop-shadow(...)` for a 3D-lifted effect.
+⭐   ⭐⭐Animated Button:⭐⭐ The "Let's Start" button must have a "pulse" animation.
+
+⭐⭐4. Core Gameplay Mechanics & Rules:⭐⭐
+⭐   ⭐⭐Performance (Crucial):⭐⭐ All moving game objects must be animated using the CSS `transform: translate(x, y)` property for maximum smoothness.
+⭐   ⭐⭐Player Car:⭐⭐
+    ⭐   The player car (`player_car.png`) is an `<img>` element.
+    ⭐   ⭐⭐Size:⭐⭐ It must be significantly larger, with its width being 25% of the screen's width (`canvas.width ⭐ 0.25`).
+    ⭐   ⭐⭐Movement:⭐⭐ It is controlled by the left and right buttons and is constrained to move only within the main road area. Use `leftBoundary: 115px` and `rightBoundary: 275px` for a 360px conceptual canvas.
+⭐   ⭐⭐Obstacle Cars:⭐⭐
+    ⭐   Four different obstacle car images (`obstacle1.png` to `obstacle4.png`) should be used.
+    ⭐   ⭐⭐Spawning:⭐⭐ They must spawn randomly from the top of the screen but ⭐⭐only on the left-hand side, completely outside the main road boundaries⭐⭐ (i.e., to the left of the `leftBoundary`). They then move straight down.
+    ⭐   ⭐⭐Size:⭐⭐ The size of the obstacle cars should be exactly 25% smaller than the player's car.
+⭐   ⭐⭐Coins:⭐⭐
+    ⭐   An animated `coin.gif` image should be used, rendered as an `<img>` element.
+    ⭐   Coins spawn randomly from the top but ⭐⭐only within the main road area⭐⭐.
+    ⭐   The coin's size should be 90x90 pixels.
+⭐   ⭐⭐Layering (Crucial):⭐⭐ The player's car (`z-index: 4`) must ⭐⭐always be visually on top⭐⭐ of all other objects, including obstacles (`z-index: 3`) and coins (`z-index: 2`).
+⭐   ⭐⭐Scoring:⭐⭐
+    ⭐   The score starts at 0.
+    ⭐   The player ⭐⭐ONLY⭐⭐ scores `+5` points for collecting a coin. There is ⭐⭐NO⭐⭐ score for overtaking cars.
+⭐   ⭐⭐Collision:⭐⭐
+    ⭐   ⭐⭐Coin Collection:⭐⭐ The collision detection for coins must be strict, collected only when the ⭐⭐center of the player's car⭐⭐ passes over the coin.
+    ⭐   ⭐⭐Obstacle Collision:⭐⭐ A standard rectangular collision check is used for obstacles.
+
+⭐⭐5. Sound Design:⭐⭐
+⭐   All sounds must be preloaded.
+⭐   ⭐⭐`carsound.mp3`:⭐⭐ Loops continuously during gameplay; stops on game over.
+⭐   ⭐⭐`carhit.mp3`:⭐⭐ Plays once on collision with an obstacle.
+⭐   ⭐⭐`collect.wav`:⭐⭐ Plays once on collecting a coin.
+
+Please combine all these requirements into a single, well-structured `index.html` file." 
